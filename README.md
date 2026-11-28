@@ -40,6 +40,6 @@ Dans le formulaire, « Titre de la dépense » et « Organisme » sont des menus
 
 ## Dépannage de la synchronisation
 - « Déchiffrement impossible » : la phrase secrète de cet appareil ne correspond pas à celle qui a chiffré le dépôt. Réglages > Désactiver sur cet appareil, puis réactivez avec la phrase d'origine. Si l'appli répond « phrase secrète incorrecte », c'est bien la phrase qui diffère.
-- Si la phrase est la bonne mais que l'erreur persiste, le dépôt contient des données chiffrées avec une autre clé (dépôt recréé, ou deux appareils initialisés séparément). Exportez d'abord une sauvegarde (Réglages), supprimez le dépôt privé sur GitHub (Settings > Delete this repository), recréez-le (privé, avec README), puis réactivez la synchronisation sur l'appareil qui a les bonnes données, ensuite sur les autres.
+- Si la phrase est la bonne mais que l'erreur persiste, le dépôt contient des données chiffrées avec une autre clé (dépôt recréé, ou deux appareils initialisés séparément). Désactivez d'abord la synchronisation sur TOUS les appareils (un appareil resté actif réécrit des données avec l'ancienne clé), exportez une sauvegarde (Réglages), supprimez le dépôt privé sur GitHub (Settings > Delete this repository), recréez-le (privé, avec README), puis réactivez la synchronisation sur l'appareil qui a les bonnes données, ensuite sur les autres.
 - « GitHub 403 / 404 » : jeton sans permission Contents en lecture et écriture, ou nom de dépôt incorrect.
 - « GitHub 401 » : jeton expiré, créez-en un nouveau.

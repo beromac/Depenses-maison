@@ -237,11 +237,14 @@ async function sync(){
   for(let t=0;;t++){try{ch=await doSync();break}catch(x){if(t||(x.s!==409&&x.s!==422))throw x}}
   setSt('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
   if(ch){await load();if(view!=='reg')render();notif()}
- }catch(x){console.error(x);setSt(x.s===401?'Jeton GitHub refusé ou expiré':x.name==='OperationError'?'Déchiffrement impossible : la phrase secrète de cet appareil ne correspond pas aux données du dépôt (voir le README, rubrique Dépannage)':'Synchronisation impossible ('+(x.message||x.name||'erreur inconnue')+')')}
+ }catch(x){console.error(x);setSt(x.s===401?'Jeton GitHub refusé ou expiré':x.name==='OperationError'?'Déchiffrement impossible : le dépôt contient des données chiffrées avec une autre clé. Désactivez la synchronisation sur TOUS les appareils, recréez le dépôt, puis réactivez (voir README, Dépannage)':'Synchronisation impossible ('+(x.message||x.name||'erreur inconnue')+')')}
  busy=false;
 }
 async function doSync(){
  let ch=false;
+ const mj=await gh('meta.json');
+ if(!mj)throw new Error('dépôt réinitialisé : désactivez puis réactivez la synchronisation sur cet appareil');
+ try{await unseal(fromb(JSON.parse(td.decode(fromb(mj.content))).check))}catch(x){throw new Error('la clé de cet appareil ne correspond pas au dépôt : désactivez puis réactivez la synchronisation avec la bonne phrase secrète')}
  for(const e of data){let m=false;if(!e.upd){e.upd=Date.now();m=true}for(const d of e.docs)if(!d.did){d.did=crypto.randomUUID();m=true}if(m)await put(e)}
  const rj=await gh('data.enc');let R={e:[],tomb:{}},txt='';
  if(rj){txt=td.decode(await unseal(rj.content?fromb(rj.content):await raw('data.enc')));R=JSON.parse(txt)}
