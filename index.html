@@ -34,6 +34,7 @@ nav button.on{color:var(--acc);border-color:var(--acc)}
 .meta span.u{background:#f7d4d4;color:#7a1a1a}.meta span.ok{background:#d9efd9}
 .card>input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px}
 .warn{border-left:6px solid #a12626}
+#ttl-n,#org-n{margin-top:6px}
 .obj{color:var(--mut);font-size:.9rem;margin:2px 0 6px}
 .docs a{display:inline-block;margin-right:12px;font-size:.9rem;color:var(--acc)}
 .act{display:flex;gap:8px;margin-top:8px}
@@ -68,14 +69,14 @@ label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 3px}
 <h2 id="dh" style="margin:0 0 4px;font-size:1.15rem">Nouvelle dépense</h2>
 <div class="g2"><div><label for="dt">Date</label><input id="dt" type="date" required></div>
 <div><label for="amt">Montant (€)</label><input id="amt" type="number" step="0.01" min="0" inputmode="decimal" required></div></div>
-<label for="ttl">Titre de la dépense</label><input id="ttl" required placeholder="Facture d'électricité, taxe foncière…">
+<label for="ttl">Titre de la dépense</label><select id="ttl" required onchange="nw('ttl')"></select><input id="ttl-n" placeholder="Nouveau titre" hidden>
 <div class="g2"><div><label for="cat">Poste</label><select id="cat"></select></div>
 <div><label for="bien">Bien concerné</label><select id="bien"></select></div></div>
 <div class="g2"><div><label for="pst">Règlement</label><select id="pst" onchange="pcheck()"><option value="1">Payée</option><option value="0">À payer</option></select></div>
 <div><label for="pdt">Date de règlement</label><input id="pdt" type="date"></div></div>
 <label for="pmode">Mode de paiement</label><select id="pmode"></select>
 <label for="due">Date d'échéance (pour le rappel)</label><input id="due" type="date">
-<label for="org">Organisme</label><input id="org" placeholder="EDF, Mairie, assureur…">
+<label for="org">Organisme</label><select id="org" onchange="nw('org')"></select><input id="org-n" placeholder="Nouvel organisme" hidden>
 <label for="obj">Objet</label><textarea id="obj" rows="2" placeholder="Détail, numéro de contrat, remarque"></textarea>
 <label for="files">Factures et documents (photo ou PDF)</label><input id="files" type="file" multiple accept="image/*,application/pdf">
 <div id="olddocs"></div>
@@ -89,9 +90,11 @@ const today=()=>ymd(new Date()),plus=n=>{const d=new Date();d.setDate(d.getDate(
 const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TIT=["Facture d'électricité","Facture de gaz","Facture d'eau","Taxe foncière","Assurance habitation","Abonnement internet","Charges de copropriété","Travaux","Entretien chaudière"],ORG=['EDF','Engie','Mairie','Impôts','Assureur','Syndic','Fournisseur internet'];
+function norm(){S.titres=S.titres||[...TIT];S.orgs=S.orgs||[...ORG]}
 let S=JSON.parse(localStorage.getItem('dm')||'null')||{biens:['Maison','Appartement 1','Appartement 2'],cats:['Énergie (électricité, gaz)','Eau','Assurance','Taxes et impôts','Travaux','Entretien et réparations','Internet et téléphone','Charges de copropriété','Mobilier et équipement','Autre']};
 const MODES=['Carte bancaire','Prélèvement','Virement','Chèque','Espèces','Autre'];
-S.modes=S.modes||[...MODES];S.rem=S.rem??7;
+S.modes=S.modes||[...MODES];S.rem=S.rem??7;norm();
 let G=JSON.parse(localStorage.getItem('dmg')||'null'),K=null,TOMB=JSON.parse(localStorage.getItem('dmt')||'{}');
 const save=()=>{S.upd=Date.now();localStorage.setItem('dm',JSON.stringify(S));sync()};
 let DB,data=[],view='liste',cur=null,docs=[];
@@ -158,29 +161,37 @@ function recap(L,tot){
 function reglages(){
  const lst=(k,t)=>`<div class="card"><h3>${t}</h3>${S[k].map((x,i)=>`<div class="row"><span>${esc(x)}</span><button class="s d" onclick="rmS('${k}',${i})">Retirer</button></div>`).join('')}
  <div class="row"><input id="n-${k}" placeholder="Ajouter…"><button class="s" onclick="addS('${k}')">Ajouter</button></div></div>`;
- return syncCard()+remCard()+lst('biens','Biens (maison, appartements)')+lst('modes','Modes de paiement')+lst('cats','Postes de dépenses')+
+ return syncCard()+remCard()+lst('biens','Biens (maison, appartements)')+lst('modes','Modes de paiement')+lst('titres','Titres de dépense')+lst('orgs','Organismes')+lst('cats','Postes de dépenses')+
  `<div class="card"><h3>Sauvegarde</h3><p style="margin:0 0 8px;color:var(--mut)">Les données restent sur cet appareil. Pour les transférer entre le PC et le téléphone, exportez puis importez le fichier de sauvegarde, documents inclus.</p>
  <div class="act"><button class="s" onclick="exportJ()">Exporter la sauvegarde</button><button class="s" onclick="$('#imp').click()">Importer une sauvegarde</button></div>
  <input id="imp" type="file" accept="application/json" hidden onchange="importJ(this)"></div>`;
 }
 function addS(k){const v=$('#n-'+k).value.trim();if(v&&!S[k].includes(v)){S[k].push(v);save();render()}}
-function rmS(k,i){if(S[k].length<2)return alert('Il faut garder au moins un élément.');if(confirm('Retirer « '+S[k][i]+' » de la liste ? Les dépenses déjà saisies sont conservées.')){S[k].splice(i,1);save();render()}}
+function rmS(k,i){if(S[k].length<2&&!['titres','orgs'].includes(k))return alert('Il faut garder au moins un élément.');if(confirm('Retirer « '+S[k][i]+' » de la liste ? Les dépenses déjà saisies sont conservées.')){S[k].splice(i,1);save();render()}}
 
 function edit(id){
  cur=id?data.find(e=>e.id===id):null;docs=cur?[...cur.docs]:[];
  const e=cur||{date:new Date().toISOString().slice(0,10),paid:true,pdt:new Date().toISOString().slice(0,10),mode:S.modes[0],ttl:'',amount:'',cat:S.cats[0],bien:F.b||S.biens[0],org:'',obj:''};
  $('#dh').textContent=cur?'Modifier la dépense':'Nouvelle dépense';
- $('#dt').value=e.date;$('#ttl').value=e.ttl;$('#amt').value=e.amount;$('#org').value=e.org;$('#obj').value=e.obj;$('#files').value='';
+ $('#dt').value=e.date;dd('ttl',S.titres,e.ttl,1);$('#amt').value=e.amount;dd('org',S.orgs,e.org);$('#obj').value=e.obj;$('#files').value='';
  $('#cat').innerHTML=opts([...new Set([...S.cats,e.cat])],e.cat);$('#bien').innerHTML=opts([...new Set([...S.biens,e.bien])],e.bien);
  $('#due').value=e.due||'';$('#pst').value=e.paid===false?'0':'1';$('#pdt').value=e.pdt||'';$('#pmode').innerHTML=opts([...new Set([...S.modes,...(e.mode?[e.mode]:[])])],e.mode||'');pcheck();
  oldDocs();dlg.showModal();
+}
+const val=k=>{const v=$('#'+k).value;return v==='__new'?$('#'+k+'-n').value.trim():v};
+function nw(k){const n=$('#'+k+'-n'),a=$('#'+k).value==='__new';n.hidden=!a;n.required=a&&k==='ttl';if(a)n.focus()}
+function dd(k,list,v,req){
+ const L=[...new Set([...list,...(v?[v]:[])])].sort((a,b)=>a.localeCompare(b,'fr'));
+ $('#'+k).innerHTML=`<option value="">${req?'Choisir…':'(aucun)'}</option>`+opts(L,v||'')+'<option value="__new">Ajouter un nouveau…</option>';
+ $('#'+k+'-n').value='';nw(k);
 }
 function pcheck(){const p=$('#pst').value==='1';$('#pdt').disabled=!p;$('#pmode').disabled=!p;$('#pdt').required=p}
 function oldDocs(){$('#olddocs').innerHTML=docs.map((d,i)=>`<div class="row"><span>${esc(d.name)}</span><button type="button" class="s d" onclick="docs.splice(${i},1);oldDocs()">Retirer</button></div>`).join('')}
 async function send(ev){
  ev.preventDefault();
- const e={upd:Date.now(),id:cur?cur.id:crypto.randomUUID(),date:$('#dt').value,ttl:$('#ttl').value.trim(),amount:parseFloat($('#amt').value)||0,cat:$('#cat').value,bien:$('#bien').value,due:$('#due').value,paid:$('#pst').value==='1',pdt:$('#pst').value==='1'?$('#pdt').value:'',mode:$('#pst').value==='1'?$('#pmode').value:'',org:$('#org').value.trim(),obj:$('#obj').value.trim(),
+ const e={upd:Date.now(),id:cur?cur.id:crypto.randomUUID(),date:$('#dt').value,ttl:val('ttl'),amount:parseFloat($('#amt').value)||0,cat:$('#cat').value,bien:$('#bien').value,due:$('#due').value,paid:$('#pst').value==='1',pdt:$('#pst').value==='1'?$('#pdt').value:'',mode:$('#pst').value==='1'?$('#pmode').value:'',org:val('org'),obj:$('#obj').value.trim(),
   docs:[...docs,...[...$('#files').files].map(f=>({name:f.name,blob:f,did:crypto.randomUUID()}))]};
+ let nl=false;if(e.ttl&&!S.titres.includes(e.ttl)){S.titres.push(e.ttl);nl=true}if(e.org&&!S.orgs.includes(e.org)){S.orgs.push(e.org);nl=true}if(nl){S.upd=Date.now();localStorage.setItem('dm',JSON.stringify(S))}
  await put(e);await load();F.y=e.date.slice(0,4);dlg.close();render();sync();
 }
 async function del(id){if(confirm('Supprimer cette dépense et ses documents ?')){await rm(id);TOMB[id]=Date.now();localStorage.setItem('dmt',JSON.stringify(TOMB));await load();render();sync()}}
@@ -195,7 +206,7 @@ async function exportJ(){
 async function importJ(inp){
  try{const j=JSON.parse(await inp.files[0].text());
   if(!confirm('Importer '+j.b.length+' dépenses ? Les dépenses de même identifiant seront remplacées.'))return;
-  S=j.S;S.modes=S.modes||[...MODES];S.rem=S.rem??7;
+  S=j.S;S.modes=S.modes||[...MODES];S.rem=S.rem??7;norm();
   for(const e of j.b){e.docs=await Promise.all(e.docs.map(async d=>({name:d.name,did:d.did||crypto.randomUUID(),blob:await (await fetch(d.data)).blob()})));e.upd=Date.now();await put(e)}
   await load();save();render();alert('Sauvegarde importée.');
  }catch(x){alert('Ce fichier n\'est pas une sauvegarde valide.')}
@@ -236,7 +247,7 @@ async function doSync(){
  if(rj){txt=td.decode(await unseal(rj.content?fromb(rj.content):await raw('data.enc')));R=JSON.parse(txt)}
  const T={...TOMB};for(const k in R.tomb)T[k]=Math.max(T[k]||0,R.tomb[k]);
  TOMB=T;localStorage.setItem('dmt',JSON.stringify(T));
- if(R.S&&(R.S.upd||0)>(S.upd||0)){S=R.S;S.modes=S.modes||[...MODES];S.rem=S.rem??7;localStorage.setItem('dm',JSON.stringify(S));ch=true}
+ if(R.S&&(R.S.upd||0)>(S.upd||0)){S=R.S;S.modes=S.modes||[...MODES];S.rem=S.rem??7;norm();localStorage.setItem('dm',JSON.stringify(S));ch=true}
  const L=new Map(data.map(e=>[e.id,e])),rem=new Map(R.e.map(e=>[e.id,e])),out=[],known=new Set(R.e.flatMap(e=>e.docs.map(d=>d.did)));
  for(const id of new Set([...L.keys(),...rem.keys()])){
   const l=L.get(id),rr=rem.get(id),lu=l?l.upd:0,ru=rr?rr.upd:0;

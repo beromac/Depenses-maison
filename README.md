@@ -34,3 +34,6 @@ La synchronisation se fait ensuite toute seule (ouverture, retour sur l'appli, a
 - Saisissez une « Date d'échéance » sur chaque facture. Tant qu'elle est « À payer », elle apparaît dans l'encadré « À régler bientôt » en haut de l'écran dès que l'échéance approche (7 jours par défaut, réglable dans Réglages > Rappels d'échéance). Elle disparaît dès qu'elle est marquée payée, y compris depuis un autre appareil synchronisé.
 - Réglages > « Autoriser les notifications » : une notification par jour est affichée à l'ouverture de l'appli. Sur Chrome, l'appli installée peut aussi vérifier en arrière-plan, mais le navigateur décide si et quand : ce n'est pas garanti.
 - Pour un rappel garanti même appli fermée, utilisez « Rappel calendrier » sur une facture (ou « Exporter les échéances au calendrier » dans Réglages) : le fichier .ics ajoute l'échéance à votre agenda avec une alerte à J-7 (ou le délai choisi) et à J-1. L'agenda ne sait pas si la facture a été payée ensuite : supprimez l'événement dans ce cas.
+
+## Menus déroulants (titre, organisme)
+Dans le formulaire, « Titre de la dépense » et « Organisme » sont des menus déroulants. Choisissez « Ajouter un nouveau… » pour saisir une valeur absente : elle est ajoutée au menu pour la prochaine fois. Les listes se gèrent aussi dans Réglages.
