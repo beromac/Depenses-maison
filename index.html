@@ -227,7 +227,7 @@ async function gh(path,o={}){
  if(!r.ok){const x=new Error('GitHub '+r.status);x.s=r.status;throw x}
  return o.raw?r.arrayBuffer():r.json();
 }
-const raw=p=>gh(p,{raw:1,headers:{Accept:'application/vnd.github.raw+json'}});
+const raw=async p=>{const b=await gh(p,{raw:1,headers:{Accept:'application/vnd.github.raw+json'}});if(!b)throw new Error('fichier absent du dépôt : '+p);return b};
 const upload=async(p,blob,sha)=>gh(p,{method:'PUT',body:JSON.stringify({message:'sync',content:(await b64(blob)).split(',')[1],sha})});
 
 let busy=false;
@@ -237,7 +237,7 @@ async function sync(){
   for(let t=0;;t++){try{ch=await doSync();break}catch(x){if(t||(x.s!==409&&x.s!==422))throw x}}
   setSt('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
   if(ch){await load();if(view!=='reg')render();notif()}
- }catch(x){setSt(x.s===401?'Jeton GitHub refusé ou expiré':'Synchronisation impossible ('+x.message+')')}
+ }catch(x){console.error(x);setSt(x.s===401?'Jeton GitHub refusé ou expiré':x.name==='OperationError'?'Déchiffrement impossible : la phrase secrète de cet appareil ne correspond pas aux données du dépôt (voir le README, rubrique Dépannage)':'Synchronisation impossible ('+(x.message||x.name||'erreur inconnue')+')')}
  busy=false;
 }
 async function doSync(){
