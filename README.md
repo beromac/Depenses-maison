@@ -43,3 +43,11 @@ Dans le formulaire, « Titre de la dépense » et « Organisme » sont des menus
 - Si la phrase est la bonne mais que l'erreur persiste, le dépôt contient des données chiffrées avec une autre clé (dépôt recréé, ou deux appareils initialisés séparément). Désactivez d'abord la synchronisation sur TOUS les appareils (un appareil resté actif réécrit des données avec l'ancienne clé), exportez une sauvegarde (Réglages), supprimez le dépôt privé sur GitHub (Settings > Delete this repository), recréez-le (privé, avec README), puis réactivez la synchronisation sur l'appareil qui a les bonnes données, ensuite sur les autres.
 - « GitHub 403 / 404 » : jeton sans permission Contents en lecture et écriture, ou nom de dépôt incorrect.
 - « GitHub 401 » : jeton expiré, créez-en un nouveau.
+
+## Dépenses courantes
+Les postes Alimentation, Carburant, Transport, Santé et pharmacie, Vêtements, Loisirs, Restaurants, Enfants et scolarité, Animaux, ainsi que le bien « Général (hors logement) » et des titres et organismes courants (courses, station-service, supermarché…) sont ajoutés automatiquement à la première ouverture de cette version. Modifiez ou retirez-les dans Réglages.
+
+## Photos en PDF, graphiques, logo
+- « Prendre une photo » (ou « Choisir un fichier ou une photo ») ouvre un écran de recadrage : faites glisser les coins orange pour ne garder que le document, puis « Recadrer et enregistrer ». La photo est enregistrée en PDF. « Pivoter » tourne la photo, « Photo entière » garde tout. Les PDF choisis tels quels ne sont pas modifiés.
+- Le récapitulatif affiche des graphiques en couronne avec légende (couleurs, montants, pourcentages) pour les postes, biens, organismes et modes de paiement ; les mois restent en barres.
+- Logo orange vif. Pour voir la nouvelle icône, désinstallez puis réinstallez l'appli sur chaque appareil.

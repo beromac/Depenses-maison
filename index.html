@@ -35,6 +35,13 @@ nav button.on{color:var(--acc);border-color:var(--acc)}
 .card>input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px}
 .warn{border-left:6px solid #a12626}
 #ttl-n,#org-n{margin-top:6px}
+.dn{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:8px}
+.dn svg{width:210px;height:210px;flex:0 0 auto;margin:0 auto}
+.dn ul{list-style:none;margin:0;padding:0;flex:1 1 220px}
+.dn li{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dn li i{width:14px;height:14px;border-radius:4px;flex:0 0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dn li span{flex:1}.dn li small{color:var(--mut);min-width:52px;text-align:right}
+.dn svg circle{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .obj{color:var(--mut);font-size:.9rem;margin:2px 0 6px}
 .docs a{display:inline-block;margin-right:12px;font-size:.9rem;color:var(--acc)}
 .act{display:flex;gap:8px;margin-top:8px}
@@ -78,10 +85,17 @@ label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 3px}
 <label for="due">Date d'échéance (pour le rappel)</label><input id="due" type="date">
 <label for="org">Organisme</label><select id="org" onchange="nw('org')"></select><input id="org-n" placeholder="Nouvel organisme" hidden>
 <label for="obj">Objet</label><textarea id="obj" rows="2" placeholder="Détail, numéro de contrat, remarque"></textarea>
-<label for="files">Factures et documents (photo ou PDF)</label><input id="files" type="file" multiple accept="image/*,application/pdf">
+<label>Factures et documents</label>
+<div class="act" style="margin:0"><button type="button" class="s" onclick="$('#cam').click()">Prendre une photo</button><button type="button" class="s" onclick="$('#files').click()">Choisir un fichier ou une photo</button></div>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden onchange="addFiles(this.files)"><input id="files" type="file" multiple accept="image/*,application/pdf" hidden onchange="addFiles(this.files)">
 <div id="olddocs"></div>
 <div class="act" style="justify-content:flex-end;margin-top:14px"><button type="button" class="s" onclick="dlg.close()">Annuler</button><button class="p">Enregistrer</button></div>
 </form></dialog>
+
+<dialog id="cdlg"><h2 style="margin:0 0 6px;font-size:1.1rem">Recadrer la photo</h2>
+<p style="margin:0 0 8px;color:var(--mut);font-size:.9rem">Faites glisser les coins orange pour ne garder que le document, ou déplacez le cadre. La photo est enregistrée en PDF.</p>
+<canvas id="cv" style="touch-action:none;display:block;margin:0 auto"></canvas>
+<div class="act" style="flex-wrap:wrap;justify-content:center;margin-top:10px"><button type="button" class="s" onclick="rot()">Pivoter</button><button type="button" class="s" onclick="cfin('skip')">Ignorer</button><button type="button" class="s" onclick="cfin('full')">Photo entière</button><button type="button" class="p" onclick="cfin('crop')">Recadrer et enregistrer</button></div></dialog>
 
 <script>
 const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
@@ -91,7 +105,9 @@ const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TIT=["Facture d'électricité","Facture de gaz","Facture d'eau","Taxe foncière","Assurance habitation","Abonnement internet","Charges de copropriété","Travaux","Entretien chaudière"],ORG=['EDF','Engie','Mairie','Impôts','Assureur','Syndic','Fournisseur internet'];
-function norm(){S.titres=S.titres||[...TIT];S.orgs=S.orgs||[...ORG]}
+const EXTRA={cats:['Alimentation','Carburant (essence, diesel)','Transport','Santé et pharmacie','Vêtements','Loisirs et sorties','Restaurants','Enfants et scolarité','Animaux'],biens:['Général (hors logement)'],titres:['Courses alimentaires','Carburant','Restaurant','Pharmacie','Vêtements','Transport en commun','Loisirs'],orgs:['Supermarché','Station-service','Pharmacie','Boulangerie']};
+function norm(){S.titres=S.titres||[...TIT];S.orgs=S.orgs||[...ORG];
+ if(!S.v2){S.v2=1;for(const k in EXTRA)for(const x of EXTRA[k])if(!S[k].includes(x))S[k].push(x);S.upd=Date.now();localStorage.setItem('dm',JSON.stringify(S))}}
 let S=JSON.parse(localStorage.getItem('dm')||'null')||{biens:['Maison','Appartement 1','Appartement 2'],cats:['Énergie (électricité, gaz)','Eau','Assurance','Taxes et impôts','Travaux','Entretien et réparations','Internet et téléphone','Charges de copropriété','Mobilier et équipement','Autre']};
 const MODES=['Carte bancaire','Prélèvement','Virement','Chèque','Espèces','Autre'];
 S.modes=S.modes||[...MODES];S.rem=S.rem??7;norm();
@@ -150,11 +166,11 @@ function recap(L,tot){
  const grp=(k,l=L)=>{const m={};l.forEach(e=>m[e[k]]=(m[e[k]]||0)+e.amount);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
  const bars=(r,t=tot)=>r.map(([k,v],i)=>`<div class="bar${i?'':' top1'}"><div class="bl"><span>${esc(k)}</span><b>${eur(v)} <small>${Math.round(v/t*100)} %</small></b></div><div class="tr"><i style="width:${v/t*100}%"></i></div></div>`).join('');
  const unp=L.filter(e=>e.paid===false),pay=L.filter(e=>e.paid!==false),ptot=pay.reduce((s,e)=>s+e.amount,0),cats=grp('cat'),mm=MOIS.map((m,i)=>[m,L.filter(e=>+e.date.slice(5,7)===i+1).reduce((s,e)=>s+e.amount,0)]).filter(x=>x[1]>0);
- return `<div class="card"><p class="big">Poste le plus coûteux : <b>${esc(cats[0][0])}</b>, ${eur(cats[0][1])} (${Math.round(cats[0][1]/tot*100)} % du total)</p><h3>Dépenses par poste</h3>${bars(cats)}</div>
+ return `<div class="card"><p class="big">Poste le plus coûteux : <b>${esc(cats[0][0])}</b>, ${eur(cats[0][1])} (${Math.round(cats[0][1]/tot*100)} % du total)</p><h3>Dépenses par poste</h3>${donut(cats,tot)}</div>
  ${unp.length?`<div class="card"><p class="big" style="margin:0">Reste à payer : <b>${eur(unp.reduce((s,e)=>s+e.amount,0))}</b> (${unp.length} dépense${unp.length>1?'s':''})</p></div>`:''}
- ${ptot?`<div class="card"><h3>Dépenses réglées par mode de paiement</h3>${bars(grp('mode',pay).map(([k,v])=>[k==='undefined'||!k?'(non renseigné)':k,v]),ptot)}</div>`:''}
- <div class="card"><h3>Dépenses par bien</h3>${bars(grp('bien'))}</div>
- <div class="card"><h3>Dépenses par organisme</h3>${bars(grp('org').map(([k,v])=>[k||'(non renseigné)',v]))}</div>
+ ${ptot?`<div class="card"><h3>Dépenses réglées par mode de paiement</h3>${donut(grp('mode',pay).map(([k,v])=>[k==='undefined'||!k?'(non renseigné)':k,v]),ptot)}</div>`:''}
+ <div class="card"><h3>Dépenses par bien</h3>${donut(grp('bien'),tot)}</div>
+ <div class="card"><h3>Dépenses par organisme</h3>${donut(grp('org').map(([k,v])=>[k||'(non renseigné)',v]),tot)}</div>
  <div class="card"><h3>Dépenses par mois</h3>${bars(mm)}</div>`;
 }
 
@@ -190,7 +206,7 @@ function oldDocs(){$('#olddocs').innerHTML=docs.map((d,i)=>`<div class="row"><sp
 async function send(ev){
  ev.preventDefault();
  const e={upd:Date.now(),id:cur?cur.id:crypto.randomUUID(),date:$('#dt').value,ttl:val('ttl'),amount:parseFloat($('#amt').value)||0,cat:$('#cat').value,bien:$('#bien').value,due:$('#due').value,paid:$('#pst').value==='1',pdt:$('#pst').value==='1'?$('#pdt').value:'',mode:$('#pst').value==='1'?$('#pmode').value:'',org:val('org'),obj:$('#obj').value.trim(),
-  docs:[...docs,...[...$('#files').files].map(f=>({name:f.name,blob:f,did:crypto.randomUUID()}))]};
+  docs:[...docs]};
  let nl=false;if(e.ttl&&!S.titres.includes(e.ttl)){S.titres.push(e.ttl);nl=true}if(e.org&&!S.orgs.includes(e.org)){S.orgs.push(e.org);nl=true}if(nl){S.upd=Date.now();localStorage.setItem('dm',JSON.stringify(S))}
  await put(e);await load();F.y=e.date.slice(0,4);dlg.close();render();sync();
 }
@@ -294,6 +310,84 @@ function syncCard(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){notif();sync()}});
 addEventListener('online',()=>sync());setInterval(()=>sync(),300000);
+
+/* Graphiques en couronne */
+const PAL=['#0f766e','#e8590c','#2563eb','#c026d3','#ca8a04','#dc2626','#0891b2','#65a30d','#7c3aed','#db2777','#475569'];
+function donut(rows,t){
+ const R=rows.slice(0,8),rest=rows.slice(8).reduce((s,x)=>s+x[1],0);if(rest>0)R.push(['Autres',rest]);
+ const pc=v=>{const p=v/t*100;return (p<10?p.toFixed(1):String(Math.round(p))).replace('.',',')+' %'};
+ let acc=0;
+ const sl=R.map(([k,v],i)=>{const p=v/t*100,c=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${PAL[i%PAL.length]}" stroke-width="7" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-acc}"/>`;acc+=p;return c}).join('');
+ return `<div class="dn"><svg viewBox="0 0 42 42" role="img" aria-label="Répartition des dépenses"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="#e3e8ec" stroke-width="7"/>${sl}<text x="21" y="21" text-anchor="middle" font-size="3.3" font-weight="700" fill="#17212b">${eur(t)}</text><text x="21" y="25" text-anchor="middle" font-size="2.4" fill="#5d6b78">total</text></svg>
+ <ul>${R.map(([k,v],i)=>`<li><i style="background:${PAL[i%PAL.length]}"></i><span>${esc(k)}</span><b>${eur(v)}</b><small>${pc(v)}</small></li>`).join('')}</ul></div>`;
+}
+
+/* Photo : recadrage puis PDF */
+const cdlg=$('#cdlg'),cv=$('#cv');let CB,CR,CS,CD,cres=null;
+async function pdfFromCanvas(c){
+ const jpg=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.85))).arrayBuffer());
+ const w=c.width,h=c.height,W=595,H=Math.max(1,Math.round(W*h/w)),P=[],off=[];let n=0;
+ const add=x=>{const u=typeof x==='string'?te.encode(x):x;P.push(u);n+=u.length};
+ const o=(i,b)=>{off[i]=n;add(`${i} 0 obj\n${b}\nendobj\n`)};
+ add('%PDF-1.4\n');
+ o(1,'<</Type/Catalog/Pages 2 0 R>>');o(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+ o(3,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`);
+ off[4]=n;add(`4 0 obj\n<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`);add(jpg);add('\nendstream\nendobj\n');
+ const q=`q ${W} 0 0 ${H} 0 0 cm /I Do Q`;o(5,`<</Length ${q.length}>>\nstream\n${q}\nendstream`);
+ const x=n;let t='xref\n0 6\n0000000000 65535 f \n';for(let i=1;i<6;i++)t+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+ add(t+`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(P,{type:'application/pdf'});
+}
+function initCrop(){
+ const W=Math.min(520,innerWidth*.94-40),s=Math.min(W/CB.width,innerHeight*.55/CB.height);
+ cv.width=Math.round(CB.width*s);cv.height=Math.round(CB.height*s);CS=s;
+ CR={x:cv.width*.08,y:cv.height*.08,w:cv.width*.84,h:cv.height*.84};
+}
+function paint(){
+ const c=cv.getContext('2d'),R=CR;
+ c.drawImage(CB,0,0,cv.width,cv.height);
+ c.fillStyle='rgba(0,0,0,.55)';c.beginPath();c.rect(0,0,cv.width,cv.height);c.rect(R.x,R.y,R.w,R.h);c.fill('evenodd');
+ c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(R.x,R.y,R.w,R.h);
+ c.fillStyle='#ff6a00';[[R.x,R.y],[R.x+R.w,R.y],[R.x,R.y+R.h],[R.x+R.w,R.y+R.h]].forEach(([x,y])=>c.fillRect(x-9,y-9,18,18));
+}
+const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.onpointerdown=e=>{
+ const[x,y]=pt(e),R=CR,L=R.x,T=R.y,Rt=R.x+R.w,B=R.y+R.h,nr=(a,b)=>Math.hypot(a-x,b-y)<30;
+ cv.setPointerCapture(e.pointerId);
+ CD=nr(L,T)?{t:'c',fx:Rt,fy:B}:nr(Rt,T)?{t:'c',fx:L,fy:B}:nr(L,B)?{t:'c',fx:Rt,fy:T}:nr(Rt,B)?{t:'c',fx:L,fy:T}
+  :(x>L&&x<Rt&&y>T&&y<B)?{t:'m',dx:x-L,dy:y-T}:{t:'c',fx:x,fy:y};
+};
+cv.onpointermove=e=>{
+ if(!CD)return;let[x,y]=pt(e);x=Math.max(0,Math.min(cv.width,x));y=Math.max(0,Math.min(cv.height,y));
+ if(CD.t==='m'){CR.x=Math.max(0,Math.min(cv.width-CR.w,x-CD.dx));CR.y=Math.max(0,Math.min(cv.height-CR.h,y-CD.dy))}
+ else CR={x:Math.min(x,CD.fx),y:Math.min(y,CD.fy),w:Math.abs(x-CD.fx),h:Math.abs(y-CD.fy)};
+ paint();
+};
+cv.onpointerup=cv.onpointercancel=()=>{CD=null};
+function rot(){const n=document.createElement('canvas');n.width=CB.height;n.height=CB.width;const c=n.getContext('2d');c.translate(n.width,0);c.rotate(Math.PI/2);c.drawImage(CB,0,0);CB=n;initCrop();paint()}
+function crop(f){return new Promise(async ok=>{
+ try{const bm=await createImageBitmap(f),k=Math.min(1,2400/Math.max(bm.width,bm.height));
+  CB=document.createElement('canvas');CB.width=Math.round(bm.width*k);CB.height=Math.round(bm.height*k);CB.getContext('2d').drawImage(bm,0,0,CB.width,CB.height);
+ }catch(x){return ok(null)}
+ cres=ok;initCrop();cdlg.showModal();paint();
+})}
+async function cfin(m){
+ const f=cres;cres=null;cdlg.close();if(!f)return;
+ if(m==='skip')return f(null);
+ let sx=0,sy=0,sw=CB.width,sh=CB.height;
+ if(m==='crop'&&CR.w>20&&CR.h>20){sx=CR.x/CS;sy=CR.y/CS;sw=CR.w/CS;sh=CR.h/CS}
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw));c.height=Math.max(1,Math.round(sh));
+ c.getContext('2d').drawImage(CB,sx,sy,sw,sh,0,0,c.width,c.height);
+ f(await pdfFromCanvas(c));
+}
+cdlg.addEventListener('close',()=>{if(cres){const f=cres;cres=null;f(null)}});
+async function addFiles(fl){
+ for(const f of [...fl]){
+  if(f.type.startsWith('image/')){const b=await crop(f);if(b)docs.push({name:'Photo-'+ymd(new Date())+'-'+(docs.length+1)+'.pdf',did:crypto.randomUUID(),blob:b})}
+  else docs.push({name:f.name,did:crypto.randomUUID(),blob:f});
+ }
+ $('#files').value='';$('#cam').value='';oldDocs();
+}
 
 /* Rappels d'échéance */
 const dueList=()=>data.filter(e=>e.paid===false&&e.due&&e.due<=plus(S.rem)).sort((a,b)=>a.due.localeCompare(b.due));
